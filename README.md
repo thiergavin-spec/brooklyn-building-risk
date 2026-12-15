@@ -28,7 +28,7 @@ records as Class B ("hazardous") and Class C ("immediately hazardous") violation
 - **If inspectors checked the model's top 10% riskiest buildings, they would catch about half (50%) of next year's distressed buildings.** That is about **5 times better than picking at random** (lift 5.0). It is only **modestly better** than the simple rule "flag the buildings with the most violations per unit this year", which catches 46% (lift 4.6).
 - **Spotting first-time distress is still hard.** 54% of the buildings that land in next year's top 10% were *not* in this year's top 10%. The simple rule catches none of them. Adding HPD complaint data raises the share of these first-time entrants the random forest catches from 12% to 15% (17% in the 2025 -> 2026 check), where random flagging would catch about 10%. **Most first-time entrants (about 85%) are still missed.**
 - Only 45-49% of a year's top-10% buildings are in the top 10% again the following year, so the list changes a lot from year to year.
-- The model is best understood as a refined version of "last year's worst buildings", with complaints and building characteristics adding a small but consistent improvement.
+- The model is best understood as a refined version of "last year's worst buildings", with complaints and building characteristics adding a small but consistent improvement. A pre-trained TabPFN-3 model (run on Colab) is about the same (lift 5.06, entrant recall 16.3%).
 
 Scores in the app are **model estimates from public data, not inspection results**, and say nothing about any owner's conduct.
 
@@ -85,6 +85,7 @@ Condos and co-ops are excluded because they are not rented under a single landlo
 - **2026 is annualized.** Violations run through mid-December 2026 (multiplied by 1.049 = 365/348 days) and complaints through December 15 (multiplied by 1.046 = 365/349 days). Late-entered records and seasonal patterns (for example heat season) make this an approximation. The most recent weeks may still be filling in.
 - **Violations measure inspection activity as well as conditions.** A violation exists only if someone inspected. Complaints lead to inspections, so complaints and violations are linked by how the system works, not only by building conditions. The 2020 dip (about 101,000 violations versus about 128,000 in 2019) is consistent with fewer inspections during COVID; the target ranks buildings within each year to reduce this effect.
 - **Model chosen on the test years.** We compared two candidate random forests (with and without complaint features) and kept the one with the higher lift at 10% on the test years. With only two candidates the bias is small, but the test-year numbers are slightly optimistic for the chosen model.
+- **TabPFN numbers come from a separate Colab run.** They are not reproducible from the stored notebook outputs in this repo (the local run skips TabPFN), and the Colab run's other models differ from the local run only in the third decimal. TabPFN's license is non-commercial.
 - **One implausible value.** One lot shows 1,490 complaints in 2026 on 6 recorded residential units (248 complaints per unit), likely a unit count that does not match the real building. We did not cap or remove it.
 - **No causal claims.** Everything here is predictive and descriptive.
 
@@ -128,7 +129,7 @@ Heat/hot water uses the `HEAT/HOT WATER` category, the only heat label used sinc
 4. **Decision tree**, `max_depth` tuned with `GridSearchCV` (depths 2, 3, 4, 6, 8; ROC-AUC; folds hold out a whole year with `GroupKFold`). Best depth: 6.
 5. **Random forest**: 200 trees, `min_samples_leaf=20`. The forest also powers the app.
 6. **Random forest without complaint features**, kept as a comparison.
-7. **TabPFN (stretch)**: written in its own section of notebook 03 for a Colab GPU runtime (CPU fallback samples 5,000 training rows). It was **not run** for this README (see Next Steps). Its license is non-commercial, so the app would use the random forest in any case.
+7. **TabPFN-3 (stretch)**: a pre-trained model for tables, in its own section of notebook 03. It was run by the team on **Google Colab (T4 GPU, `tabpfn` 10.4.0, TabPFN-3, full training set)** on the same train/test split. The notebook pins the TabPFN-3 version, and the section skips itself when there is no GPU token, so the stored outputs in this repo come from a local run without it. Its license is non-commercial, so the app uses the random forest, not TabPFN.
 
 ### How we evaluate
 Because the target is "top 10%", every model is scored by **flagging its top 10% of predicted probabilities inside each test year**. That makes precision, recall and lift directly comparable.
@@ -153,8 +154,11 @@ The final random forest is trained on all labelled rows (feature years 2019-2025
 | Decision tree (depth 6) | 0.850 | 0.489 | 0.488 | 4.88 | 2,621 | 0.634 | 0.305 |
 | **Random forest** | **0.861** | **0.504** | **0.503** | **5.03** | 2,548 | 0.655 | 0.306 |
 | Random forest, no complaints | 0.846 | 0.493 | 0.492 | 4.92 | 2,315 | 0.650 | 0.276 |
+| TabPFN-3 (Colab run) | 0.867 | 0.507 | 0.506 | 5.06 | n/a | n/a | n/a |
 
-**Lift at 10%.** Flagging the random forest's top 10% catches **50.3%** of next year's top-10% buildings, versus 46.3% for the persistence rule and about 10% at random. The learned models beat the persistence rule by 3-4 percentage points of recall: most of the predictive signal is already in this year's violations per unit.
+The TabPFN-3 row comes from the team's **Google Colab run** (T4 GPU, `tabpfn` 10.4.0, full training set). The other models' numbers in that Colab run differ from the local-run numbers shown here only in the third decimal. TabPFN is slightly ahead of the random forest on ROC-AUC and lift (0.867 vs 0.861, 5.06 vs 5.03), a difference small enough that we would not call it a clear win. It was not part of the model choice that powers the app, which uses the random forest (TabPFN's license is non-commercial).
+
+**Lift at 10%.** Flagging the random forest's top 10% catches **50.3%** of next year's top-10% buildings, versus 46.3% for the persistence rule and about 10% at random. The learned models beat the persistence rule by about 3-4 percentage points of recall (TabPFN-3: 4.3): most of the predictive signal is already in this year's violations per unit.
 At the default 0.5 threshold the models flag only 2,300-2,600 of 54,462 building-years and catch under a third of true cases, which is why the top-10% flag is the fairer comparison.
 
 ### With vs without complaint features (random forest)
@@ -177,9 +181,10 @@ Of 5,454 next-year top-10% buildings in the test years, **2,527 (46%) were repea
 | Decision tree | 85.8% | 16.9% |
 | Random forest | 91.2% | 15.1% |
 | Random forest, no complaints | 92.1% | 12.2% |
+| TabPFN-3 (Colab run) | 90.3% | 16.3% |
 
 The forest's edge over the persistence rule (roughly 215 more buildings over three years) comes from entrants it picks up with the slots it does not spend on repeats (about 440 entrants caught, about 220 repeats given up).
-**But about 85% of first-time entrants are still missed.** The models do much better than chance on this group (15-17% versus about 10%), and not nearly well enough to call this an early-warning system for buildings that have not yet shown trouble.
+**But more than 80% of first-time entrants are still missed** (about 85% for the random forest, about 84% for TabPFN-3). The models do better than chance on this group (15-17% versus about 10%), and not nearly well enough to call this an early-warning system for buildings that have not yet shown trouble.
 
 ### Extra check: 2025 features -> 2026 outcomes
 Every model is retrained on feature years 2019-2024 (targets through 2025) and scored on what actually happened in 2026. 2026 is nearly but not fully complete, so treat this as a sanity check, not an independent final result.
@@ -193,7 +198,7 @@ Every model is retrained on feature years 2019-2024 (targets through 2025) and s
 | **Random forest** | **0.865** | **0.501** | **0.500** | **5.00** | **17.4%** |
 | Random forest, no complaints | 0.849 | 0.482 | 0.481 | 4.81 | 13.6% |
 
-The ranking of models matches the test years. In the app, the "2026 check" toggle shows these predictions against what happened.
+TabPFN-3 was not run on this check. The ranking of the other models matches the test years. In the app, the "2026 check" toggle shows these predictions against what happened.
 
 ### What drives risk (plain language; associations, not causes)
 - **Random forest importance.** Violations per unit (0.24) and complaints per unit (0.18) lead, followed by violations this year (0.14), violations last year (0.10), complaints this year (0.08) and the change in violations (0.07). The four complaint features together carry about a third of the importance. Size and assessed value matter less (about 0.035 each).
@@ -210,9 +215,8 @@ The ranking of models matches the test years. In the app, the "2026 check" toggl
 **Next steps**
 1. **Use the official building list.** Replace the 6+ units, pre-1974 proxy with the official registered rent-stabilized building list (Rent Guidelines Board / DHCR data) to fix the population.
 2. **Add features aimed at first-time entrants.** ACRIS records (sales and refinancing) and owner portfolio size (how many buildings an owner holds) could signal change before violations appear.
-3. **TabPFN.** The code is written in notebook 03 but was not run here. Run it on a Colab GPU runtime (set the secret `TABPFN_TOKEN`; the license is non-commercial, so the app keeps using the random forest) and compare it on the same test years.
-4. **TabPFN-4** once its open weights are released.
-5. **Citywide expansion.** Extend from Brooklyn to all five boroughs.
+3. **TabPFN-4** once its open weights are released.
+4. **Citywide expansion.** Extend from Brooklyn to all five boroughs.
 
 ---
 
@@ -236,7 +240,7 @@ jupyter notebook
 ```
 - `notebooks/01_build_data.ipynb` pulls the NYC Open Data APIs and writes `data/brooklyn_buildings.csv`. **It takes about 20 minutes** because the aggregation queries are slow on the server, and it only needs to be run once. Re-running it gives slightly different numbers (see Limitations).
 - `notebooks/02_eda.ipynb` and `notebooks/03_modeling.ipynb` read the saved CSV from its raw GitHub URL and run in well under a minute each. They also work in Colab (badges above). When 03 is run from a clone of this repo it rewrites `data/predictions_latest.csv` and `data/predictions_2026_check.csv`; on Colab it skips saving.
-- TabPFN (section 7 of notebook 03): use a Colab GPU runtime, add the secret `TABPFN_TOKEN`, and run `pip install tabpfn`. Never paste the token into the notebook or commit it.
+- TabPFN-3 (section 7 of notebook 03) was run on a Colab T4 GPU. To reproduce it: use a Colab GPU runtime, add the secret `TABPFN_TOKEN`, and run `pip install tabpfn`. Never paste the token into the notebook or commit it. Locally the section skips itself.
 
 ### App
 ```bash
