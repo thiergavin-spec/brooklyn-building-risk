@@ -2,7 +2,7 @@
 
 NYU Stern Data Bootcamp, Fall 2026 final project.
 
-**Streamlit app:** _link will be added after deployment on Streamlit Community Cloud_ (run locally with `streamlit run app/streamlit_app.py`)
+**Streamlit app:** https://brooklyn-building-risk.streamlit.app/ (or run locally with `streamlit run app/streamlit_app.py`)
 
 **Notebooks:**
 [![01 Build data](https://img.shields.io/badge/01-build_data-lightgrey)](notebooks/01_build_data.ipynb)
